@@ -1,0 +1,36 @@
+@import "tailwindcss";
+@source not "../.specstory";
+
+@theme {
+  --color-brutal-yellow: #ffcd00;
+  --color-brutal-red: #cc0000;
+  --color-brutal-gray: #888888;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Courier New', Courier, monospace;
+  background: white;
+  color: black;
+  margin: 0;
+}
+
+::selection {
+  background: var(--color-brutal-yellow);
+  color: black;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+}
+::-webkit-scrollbar-track {
+  background: white;
+  border-left: 3px solid black;
+}
+::-webkit-scrollbar-thumb {
+  background: black;
+  border: 2px solid white;
+}
