@@ -2,7 +2,7 @@ export type Lang = 'pl' | 'en'
 
 const translations = {
   en: {
-    title: 'UNSPLASH VIEWER',
+    title: 'U JOE MONSTER',
     search: 'SEARCH',
     searchPlaceholder: 'Search photos (in English)...',
     favorites: 'FAVORITES',
@@ -29,6 +29,8 @@ const translations = {
     randomWallpaper: 'RANDOM WALLPAPER',
     randomize: 'RANDOMIZE',
     close: 'CLOSE',
+    rateLimitTitle: 'API RATE LIMIT REACHED',
+    rateLimitMsg: 'Unsplash API allows 50 requests/hour in demo mode. Please wait a moment and try again.',
     colorOptions: {
       any: 'ANY',
       black_and_white: 'B&W',
@@ -45,7 +47,7 @@ const translations = {
     },
   },
   pl: {
-    title: 'UNSPLASH VIEWER',
+    title: 'U JOE MONSTER',
     search: 'SZUKAJ',
     searchPlaceholder: 'Szukaj zdjęć (po angielsku)...',
     favorites: 'ULUBIONE',
@@ -72,6 +74,8 @@ const translations = {
     randomWallpaper: 'LOSOWA TAPETA',
     randomize: 'LOSUJ',
     close: 'ZAMKNIJ',
+    rateLimitTitle: 'LIMIT API WYCZERPANY',
+    rateLimitMsg: 'Unsplash API pozwala na 50 zapytań/godzinę w trybie demo. Poczekaj chwilę i spróbuj ponownie.',
     colorOptions: {
       any: 'KAŻDY',
       black_and_white: 'B&W',

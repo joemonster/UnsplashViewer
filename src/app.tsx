@@ -2,7 +2,7 @@ import { useState, useCallback } from 'preact/hooks'
 import type { UnsplashPhoto, Orientation, ColorFilter, OrderBy } from './types'
 import type { Lang } from './i18n'
 import { t } from './i18n'
-import { searchPhotos, getRandomPhoto, photoHtml, trackDownload } from './api'
+import { searchPhotos, getRandomPhoto, photoHtml, trackDownload, RateLimitError } from './api'
 import { getFavorites, addFavorite, removeFavorite, isFavorite } from './favorites'
 import { copyHtmlToClipboard } from './clipboard'
 
@@ -79,7 +79,7 @@ function PhotoCard({ photo, lang, favIds, onToggleFav, onOpen }: {
             class="w-6 h-6 border-2 border-black"
           />
           <a
-            href={`https://unsplash.com/@${photo.user.username}?utm_source=unsplash_viewer&utm_medium=referral`}
+            href={`https://unsplash.com/@${photo.user.username}?utm_source=uns_editorial&utm_medium=referral`}
             target="_blank"
             rel="noopener"
             class="font-bold text-xs text-black hover:text-brutal-red no-underline uppercase"
@@ -90,13 +90,33 @@ function PhotoCard({ photo, lang, favIds, onToggleFav, onOpen }: {
         {photo.alt_description && (
           <p class="text-xs text-brutal-gray mb-2 line-clamp-2">{photo.alt_description}</p>
         )}
-        <BrutalButton
-          variant={copied ? 'yellow' : 'default'}
-          onClick={handleCopy}
-          class="w-full !text-xs"
-        >
-          {copied ? tr.copied : tr.copyHtml}
-        </BrutalButton>
+        <div class="flex gap-0">
+          <BrutalButton
+            variant={copied ? 'yellow' : 'default'}
+            onClick={handleCopy}
+            class="flex-1 !text-xs border-r-0"
+          >
+            {copied ? tr.copied : tr.copyHtml}
+          </BrutalButton>
+          <button
+            onClick={async () => {
+              await trackDownload(photo.links.download_location)
+              const a = document.createElement('a')
+              a.href = `${photo.urls.raw}&w=2560&dl`
+              a.download = `${photo.id}.jpg`
+              a.target = '_blank'
+              a.click()
+            }}
+            class="border-3 border-black bg-white px-3 cursor-pointer hover:bg-black hover:text-white transition-colors"
+            title="Download"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -227,7 +247,7 @@ function WallpaperOverlay({ photo, lang, onClose, onRandomize, onPrev, onNext, o
           />
           <div>
             <a
-              href={`https://unsplash.com/@${photo.user.username}?utm_source=unsplash_viewer&utm_medium=referral`}
+              href={`https://unsplash.com/@${photo.user.username}?utm_source=uns_editorial&utm_medium=referral`}
               target="_blank"
               rel="noopener"
               class="text-white font-bold text-lg uppercase no-underline hover:text-brutal-yellow"
@@ -255,6 +275,24 @@ function WallpaperOverlay({ photo, lang, onClose, onRandomize, onPrev, onNext, o
           >
             {copied ? tr.copied : tr.copyHtml}
           </BrutalButton>
+          <button
+            onClick={async () => {
+              await trackDownload(photo.links.download_location)
+              const a = document.createElement('a')
+              a.href = `${photo.urls.raw}&w=2560&dl`
+              a.download = `${photo.id}.jpg`
+              a.target = '_blank'
+              a.click()
+            }}
+            class="border-3 border-white bg-black/50 px-3 py-2 cursor-pointer hover:bg-brutal-yellow hover:border-black transition-colors text-white hover:text-black"
+            title="Download"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -274,6 +312,7 @@ export function App() {
   const [wallpaper, setWallpaper] = useState<UnsplashPhoto | null>(null)
   const [wallpaperLoading, setWallpaperLoading] = useState(false)
   const [previewPhoto, setPreviewPhoto] = useState<UnsplashPhoto | null>(null)
+  const [rateLimited, setRateLimited] = useState(false)
 
   // Filters
   const [orientation, setOrientation] = useState<Orientation>('')
@@ -288,12 +327,14 @@ export function App() {
     setSearched(true)
     setShowFavs(false)
     try {
+      setRateLimited(false)
       const res = await searchPhotos(q, p, orientation, color, orderBy)
       setPhotos(prev => append ? [...prev, ...res.results] : res.results)
       setTotalPages(res.total_pages)
       setPage(p)
     } catch (err) {
-      console.error(err)
+      if (err instanceof RateLimitError) setRateLimited(true)
+      else console.error(err)
     } finally {
       setLoading(false)
     }
@@ -325,10 +366,12 @@ export function App() {
   const handleRandomWallpaper = useCallback(async () => {
     setWallpaperLoading(true)
     try {
+      setRateLimited(false)
       const photo = await getRandomPhoto()
       setWallpaper(photo)
     } catch (err) {
-      console.error(err)
+      if (err instanceof RateLimitError) setRateLimited(true)
+      else console.error(err)
     } finally {
       setWallpaperLoading(false)
     }
@@ -342,7 +385,7 @@ export function App() {
       {/* HEADER */}
       <header class="border-b-3 border-black p-4">
         <div class="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-3">
-          <h1 class="text-2xl md:text-4xl font-bold tracking-tighter m-0">
+          <h1 class="text-2xl md:text-4xl font-bold tracking-tighter m-0 bg-brutal-yellow px-3 py-1 inline-block">
             {tr.title}
           </h1>
           <div class="flex gap-2">
@@ -400,6 +443,13 @@ export function App() {
 
       {/* CONTENT */}
       <main class="max-w-7xl mx-auto p-4">
+        {rateLimited && (
+          <div class="border-3 border-black bg-brutal-red text-white p-4 mb-4">
+            <p class="font-bold text-lg mb-1">{tr.rateLimitTitle}</p>
+            <p class="text-sm">{tr.rateLimitMsg}</p>
+          </div>
+        )}
+
         {loading && !photos.length && (
           <div class="text-center py-20">
             <p class="text-2xl font-bold animate-pulse">{tr.downloading}</p>
@@ -451,7 +501,7 @@ export function App() {
       {/* FOOTER */}
       <footer class="border-t-3 border-black p-4 mt-auto">
         <p class="text-center text-xs text-brutal-gray uppercase">
-          Powered by <a href="https://unsplash.com/?utm_source=unsplash_viewer&utm_medium=referral" target="_blank" rel="noopener" class="text-black font-bold hover:text-brutal-red">Unsplash</a>
+          Powered by <a href="https://unsplash.com/?utm_source=uns_editorial&utm_medium=referral" target="_blank" rel="noopener" class="text-black font-bold hover:text-brutal-red">Unsplash</a>
         </p>
       </footer>
 

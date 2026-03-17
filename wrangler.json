@@ -1,0 +1,9 @@
+{
+  "name": "unsplash-viewer",
+  "account_id": "48da453daf19717efc4534e0a9ba1a8a",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

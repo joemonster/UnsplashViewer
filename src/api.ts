@@ -1,14 +1,38 @@
 import type { SearchResponse, Orientation, ColorFilter, OrderBy } from './types'
 
+const isDev = import.meta.env.DEV
 const ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY as string
-const BASE = 'https://api.unsplash.com'
-const UTM = 'utm_source=unsplash_viewer&utm_medium=referral'
+const BASE = isDev ? 'https://api.unsplash.com' : '/api'
+const UTM = 'utm_source=uns_editorial&utm_medium=referral'
 
-function headers() {
-  return {
-    Authorization: `Client-ID ${ACCESS_KEY}`,
-    'Accept-Version': 'v1',
+export class RateLimitError extends Error {
+  remaining: number
+  limit: number
+  constructor(remaining: number, limit: number) {
+    super(`Rate limit exceeded (${remaining}/${limit})`)
+    this.remaining = remaining
+    this.limit = limit
   }
+}
+
+function headers(): Record<string, string> {
+  if (isDev) {
+    return {
+      'Authorization': `Client-ID ${ACCESS_KEY}`,
+      'Accept-Version': 'v1',
+    }
+  }
+  return {}
+}
+
+async function handleResponse(res: Response): Promise<Response> {
+  if (res.status === 403 || res.status === 429) {
+    const remaining = parseInt(res.headers.get('X-Ratelimit-Remaining') || '0')
+    const limit = parseInt(res.headers.get('X-Ratelimit-Limit') || '50')
+    throw new RateLimitError(remaining, limit)
+  }
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res
 }
 
 export async function searchPhotos(
@@ -29,12 +53,17 @@ export async function searchPhotos(
   if (color) params.set('color', color)
 
   const res = await fetch(`${BASE}/search/photos?${params}`, { headers: headers() })
-  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  await handleResponse(res)
   return res.json()
 }
 
 export async function trackDownload(downloadLocation: string): Promise<void> {
-  await fetch(`${downloadLocation}?client_id=${ACCESS_KEY}`, { headers: headers() })
+  if (isDev) {
+    await fetch(`${downloadLocation}?client_id=${ACCESS_KEY}`)
+  } else {
+    const params = new URLSearchParams({ url: downloadLocation })
+    await fetch(`/api/track-download?${params}`)
+  }
 }
 
 export async function getRandomPhoto(query: string = 'nature,city,landscape,architecture'): Promise<import('./types').UnsplashPhoto> {
@@ -44,7 +73,7 @@ export async function getRandomPhoto(query: string = 'nature,city,landscape,arch
     content_filter: 'high',
   })
   const res = await fetch(`${BASE}/photos/random?${params}`, { headers: headers() })
-  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  await handleResponse(res)
   return res.json()
 }
 
